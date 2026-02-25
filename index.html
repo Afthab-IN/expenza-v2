@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expenza | Premium Expense Manager</title>
+    <meta name="description"
+        content="Track your wealth with Expenza. A premium, high-performance expense manager with real-time analytics and stunning visuals.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- SheetJS for Excel Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <!-- html2pdf for Report Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Lock Screen -->
+    <div id="lock-screen" class="lock-screen">
+        <div class="lock-content">
+            <div class="lock-logo">
+                <i class="fas fa-shield-halved"></i>
+                <h2>Expenza Secure</h2>
+            </div>
+            <p>Please enter your access PIN</p>
+            <div class="pin-input-group">
+                <input type="password" id="pin-input" maxlength="4" placeholder="••••">
+            </div>
+            <button id="unlock-btn" class="btn btn-primary">Unlock Dashboard</button>
+            <p id="lock-error" class="error-text"></p>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <span>Expenza</span>
+                <span class="version-tag">v2.0</span>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" id="nav-dashboard">
+                    <i class="fas fa-th-large"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-transactions">
+                    <i class="fas fa-exchange-alt"></i>
+                    <span>Transactions</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-analytics">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Analytics</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-settings">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-import" onclick="openImportModal()">
+                    <i class="fas fa-file-import"></i>
+                    <span>Import Statement</span>
+                </a>
+                <a href="#" class="nav-item" id="nav-report" onclick="generateMonthlyReport()">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <span>Monthly Report</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=User&background=6366f1&color=fff" alt="User Profile">
+                    <div class="user-info">
+                        <p class="name">User Name</p>
+                        <p class="status">Premium Account</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="search-bar">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="global-search" placeholder="Search transactions...">
+                </div>
+                <div class="top-actions">
+                    <button id="theme-toggle" class="theme-toggle" title="Toggle Theme">
+                        <i class="fas fa-palette"></i>
+                    </button>
+                    <button id="voice-btn" class="btn-icon voice-btn" title="Voice Command (e.g. 'Add 500 for lunch')">
+                        <i class="fas fa-microphone"></i>
+                        <span id="voice-indicator" class="voice-indicator"></span>
+                    </button>
+                    <button id="lock-app-btn" class="btn-icon" title="Lock Dashboard">
+                        <i class="fas fa-lock"></i>
+                    </button>
+                    <div class="notification-wrapper">
+                        <button id="notification-btn" class="btn-icon">
+                            <i class="fas fa-bell"></i>
+                            <span class="notification-badge" id="notif-badge"></span>
+                        </button>
+                        <div id="notification-dropdown" class="notification-dropdown">
+                            <div class="notif-header">
+                                <h3>Notifications</h3>
+                                <button class="btn-clear" onclick="clearNotifications()">Clear All</button>
+                            </div>
+                            <div id="notif-list" class="notif-list">
+                                <!-- Dynamic notifications -->
+                            </div>
+                        </div>
+                    </div>
+                    <button id="add-transaction-btn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i>
+                        <span>Add New</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="app-view active">
+                <section class="dashboard-grid">
+                    <!-- Summary Cards -->
+                    <div class="card card-summary balance">
+                        <div class="card-header">
+                            <p>Total Balance</p>
+                            <div class="card-options">
+                                <button class="btn-icon-small" id="balance-options-btn">
+                                    <i class="fas fa-ellipsis-h"></i>
+                                </button>
+                                <div id="balance-dropdown" class="dropdown-menu">
+                                    <button onclick="toggleBalanceVisibility()"><i class="fas fa-eye-slash"></i> Hide
+                                        Balance</button>
+                                    <button onclick="exportData()"><i class="fas fa-file-export"></i> Export
+                                        CSV</button>
+                                    <button onclick="navigateTo('analytics')"><i class="fas fa-chart-line"></i> View
+                                        Trends</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <h2 id="total-balance">₹0.00</h2>
+                            <p class="trend up"><i class="fas fa-arrow-up"></i> +12.5% from last month</p>
+                        </div>
+                        <div class="card-footer">
+                            <div class="chart-mini-container">
+                                <canvas id="balanceChartMini"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card card-summary income">
+                        <div class="card-header">
+                            <p>Monthly Income</p>
+                            <div class="icon-circle"><i class="fas fa-arrow-down"></i></div>
+                        </div>
+                        <div class="card-body">
+                            <h2 id="monthly-income">₹0.00</h2>
+                        </div>
+                    </div>
+
+                    <div class="card card-summary expenses">
+                        <div class="card-header">
+                            <p>Monthly Expenses</p>
+                            <div class="icon-circle"><i class="fas fa-arrow-up"></i></div>
+                        </div>
+                        <div class="card-body">
+                            <h2 id="monthly-expenses">₹0.00</h2>
+                        </div>
+                    </div>
+
+                    <!-- Main Chart -->
+                    <div class="card card-analytics">
+                        <div class="card-header">
+                            <h3>Spending Overview</h3>
+                            <div class="chart-tabs">
+                                <button class="active">Daily</button>
+                                <button>Weekly</button>
+                                <button>Monthly</button>
+                            </div>
+                        </div>
+                        <div class="card-body chart-container">
+                            <canvas id="mainSpendingChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Savings Goals -->
+                    <div class="card card-goals">
+                        <div class="card-header">
+                            <h3>Savings Goals</h3>
+                            <button class="btn-small" onclick="openGoalModal()"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div id="goals-list" class="goals-list">
+                            <!-- Goals dynamically added here -->
+                        </div>
+                    </div>
+
+                    <!-- Recent Transactions -->
+                    <div class="card card-transactions">
+                        <div class="card-header">
+                            <h3>Recent Transactions</h3>
+                            <a href="#" class="view-all" onclick="navigateTo('transactions')">View All</a>
+                        </div>
+                        <div class="card-body">
+                            <div id="transaction-list" class="transaction-list">
+                                <!-- Transactions dynamically added here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category Breakdown -->
+                    <div class="card card-categories">
+                        <div class="card-header">
+                            <h3>Spending by Category</h3>
+                            <select id="category-time-filter" class="chart-select">
+                                <option value="all">All Time</option>
+                                <option value="month">This Month</option>
+                                <option value="last-month">Last Month</option>
+                            </select>
+                        </div>
+                        <div class="card-body chart-container-alt">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                        <div id="category-legend" class="category-legend">
+                            <!-- Legend added via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Financial Health Meter -->
+                    <div class="card card-health" id="health-meter-card">
+                        <div class="card-header">
+                            <h3>Financial Health</h3>
+                            <i class="fas fa-heartbeat" id="health-icon"></i>
+                        </div>
+                        <div class="health-gauge-container">
+                            <div class="health-gauge">
+                                <svg viewBox="0 0 100 100">
+                                    <circle class="gauge-bg" cx="50" cy="50" r="45"></circle>
+                                    <circle class="gauge-fill" id="health-gauge-fill" cx="50" cy="50" r="45"></circle>
+                                </svg>
+                                <div class="gauge-content">
+                                    <span id="health-score">0%</span>
+                                    <small id="health-status">Checking...</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Financial Insights -->
+                    <div class="card card-insights">
+                        <div class="card-header">
+                            <h3>Smart Insights</h3>
+                            <i class="fas fa-lightbulb" style="color: #f59e0b"></i>
+                        </div>
+                        <div class="card-body">
+                            <div id="insights-container" class="insights-list">
+                                <p class="insight-text">Analyzing your spending patterns...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Budget Tracking Card -->
+                    <div class="card card-budgets" id="dashboard-budgets">
+                        <!-- JS will populate -->
+                    </div>
+                </section>
+            </section>
+
+            <!-- Transactions View -->
+            <section id="view-transactions" class="app-view">
+                <div class="view-header">
+                    <h1>Detailed Transactions</h1>
+                    <div class="filter-bar">
+                        <select id="filter-type">
+                            <option value="all">All Types</option>
+                            <option value="income">Income</option>
+                            <option value="expense">Expense</option>
+                        </select>
+                        <select id="filter-category">
+                            <option value="all">All Categories</option>
+                            <option value="food">Food & Dining</option>
+                            <option value="groceries">Groceries</option>
+                            <option value="transport">Transport</option>
+                            <option value="shopping">Shopping</option>
+                            <option value="entertainment">Entertainment</option>
+                            <option value="utilities">Utilities</option>
+                            <option value="health">Health</option>
+                            <option value="education">Education</option>
+                            <option value="travel">Travel</option>
+                            <option value="investment">Investment</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card full-width-card">
+                    <div id="full-transaction-list" class="transaction-list-large">
+                        <!-- Full history here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analytics View -->
+            <section id="view-analytics" class="app-view">
+                <div class="view-header">
+                    <h1>Advanced Analytics</h1>
+                </div>
+                <div class="analytics-grid">
+                    <div class="card">
+                        <h3>Monthly Comparison</h3>
+                        <div class="chart-container-large">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>Income vs Expense Ratio</h3>
+                        <div class="chart-container-large">
+                            <canvas id="ratioChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings View -->
+            <section id="view-settings" class="app-view">
+                <div class="view-header">
+                    <h1>App Settings</h1>
+                </div>
+                <div class="settings-container card">
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Personal Name</h4>
+                            <p>How the app greets you</p>
+                        </div>
+                        <input type="text" id="setting-name" placeholder="User Name">
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Currency Display</h4>
+                            <p>Currently locked to INR (Rupees)</p>
+                        </div>
+                        <button class="btn" disabled>INR (₹) Only</button>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Clear All Data</h4>
+                            <p class="warning">This will delete all your transactions permanently</p>
+                        </div>
+                        <button class="btn btn-delete" onclick="clearAllData()">Reset App</button>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Data Backup</h4>
+                            <p>Export your data to a CSV file</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="exportData()"><i class="fas fa-file-export"></i> Export
+                            CSV</button>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Security PIN</h4>
+                            <p>Protect your dashboard with a 4-digit PIN</p>
+                        </div>
+                        <input type="password" id="setting-pin" maxlength="4" placeholder="Set PIN (4 digits)">
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Auto-Lock Timeout</h4>
+                            <p>Lock dashboard after inactivity (minutes)</p>
+                        </div>
+                        <select id="setting-timeout" class="chart-select">
+                            <option value="0">Never</option>
+                            <option value="1">1 Minute</option>
+                            <option value="5">5 Minutes</option>
+                            <option value="15">15 Minutes</option>
+                            <option value="30">30 Minutes</option>
+                        </select>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>Voice Wake Word</h4>
+                            <p>Listen for "Hey Expenza" to start voice commands</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="setting-wake-word">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-item budget-settings">
+                        <div class="setting-info">
+                            <h4>Category Budgets</h4>
+                            <p>Set monthly limits for your categories</p>
+                        </div>
+                        <div id="budget-inputs" class="budget-inputs">
+                            <!-- JS will populate -->
+                        </div>
+                    </div>
+
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4>App Theme</h4>
+                            <p>Select your visual style</p>
+                        </div>
+                        <select id="theme-select" class="chart-select">
+                            <option value="default">Obsidian (Dark)</option>
+                            <option value="neon">Neon (Cyberpunk)</option>
+                            <option value="emerald">Emerald (Forest)</option>
+                            <option value="arctic">Arctic (Light)</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add/Edit Transaction Modal -->
+    <div id="transaction-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">New Transaction</h2>
+                <button class="close-modal"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="transaction-form" class="transaction-form">
+                <input type="hidden" id="edit-id">
+                <div class="form-group">
+                    <label>Description</label>
+                    <input type="text" id="desc" placeholder="e.g. Grocery, Salary" required>
+                </div>
+                <div class="form-group">
+                    <label>Amount (₹)</label>
+                    <input type="number" id="amount" step="0.01" placeholder="0.00" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Type</label>
+                        <select id="type">
+                            <option value="expense">Expense</option>
+                            <option value="income">Income</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="category">
+                            <option value="food">Food & Dining</option>
+                            <option value="groceries">Groceries</option>
+                            <option value="transport">Transport</option>
+                            <option value="shopping">Shopping</option>
+                            <option value="entertainment">Entertainment</option>
+                            <option value="utilities">Utilities</option>
+                            <option value="health">Health</option>
+                            <option value="education">Education</option>
+                            <option value="travel">Travel</option>
+                            <option value="investment">Investment</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" id="date" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-checkbox">
+                        <input type="checkbox" id="recurring">
+                        <span>Recurring (Monthly)</span>
+                    </label>
+                </div>
+                <button type="submit" id="submit-btn" class="btn btn-primary btn-block">Add Transaction</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Goal Modal -->
+    <div id="goal-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Set Savings Goal</h2>
+                <button class="close-modal" onclick="closeGoalModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="goal-form" class="transaction-form">
+                <div class="form-group">
+                    <label>Goal Name</label>
+                    <input type="text" id="goal-name" placeholder="e.g. New iPhone, Car" required>
+                </div>
+                <div class="form-group">
+                    <label>Target Amount (₹)</label>
+                    <input type="number" id="goal-target" placeholder="0.00" required>
+                </div>
+                <div class="form-group">
+                    <label>Currently Saved (₹)</label>
+                    <input type="number" id="goal-saved" placeholder="0.00" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Save Goal</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div id="import-modal" class="modal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h2>Import Bank Statement</h2>
+                <button class="close-modal" onclick="closeImportModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="import-container">
+                <div class="upload-area" id="drop-zone">
+                    <i class="fas fa-file-excel"></i>
+                    <p>Drag & Drop your <strong>Excel (.xlsx)</strong> or <strong>CSV</strong> file</p>
+                    <span>Supports most bank statement formats</span>
+                    <input type="file" id="file-input" accept=".xlsx, .xls, .csv" hidden>
+                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Browse
+                        Files</button>
+                </div>
+
+                <div id="import-preview" class="import-preview">
+                    <!-- Table will be injected here -->
+                </div>
+
+                <div id="import-actions" class="modal-footer" style="display: none;">
+                    <p id="import-count">0 transactions detected</p>
+                    <button id="confirm-import-btn" class="btn btn-primary">Add to Dashboard</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Modal -->
+    <div id="report-modal" class="modal">
+        <div class="modal-content large" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2>Generated Monthly Report</h2>
+                <div class="report-controls">
+                    <button class="btn btn-primary" id="download-report-btn">
+                        <i class="fas fa-download"></i> Download PDF
+                    </button>
+                    <button class="close-modal" onclick="closeReportModal()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div id="report-container" class="report-canvas">
+                <!-- Report Content Injected Here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
